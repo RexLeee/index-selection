@@ -241,48 +241,24 @@ flowchart LR
 
 **What the model reads about a keyword and a page**
 
-| Feature group | Features | Examples | Change without it (pt) |
+| Feature group | Features | Examples | Gain |
 |---|---|---|---|
-| Host history | 6 | Did Google show this host for similar past keywords? | −0.99 |
-| Text match | 10 | BM25 in the title, body and URL. How close is it to the best page of this keyword? | −0.40 |
-| Inlinks | 2 | How many pages link to it? The counts come from the refresh export | −0.38 |
-| Keyword words | 7 | How many words of the keyword are in the title and in the URL? | −0.37 |
-| The page itself | 9 | URL shape, language, place on the list | −0.49 (three tests, added up) |
+| Text match | 10 | BM25 in the title, body and URL. How close is the formula's score to the best page of this keyword? | 59.0 % |
+| Host history | 6 | Did Google show this host for similar past keywords? | 18.0 % |
+| The page itself | 9 | URL shape, language, place on the list | 9.0 % |
+| Keyword words | 7 | How many words of the keyword are in the title and in the URL? | 8.6 % |
+| Inlinks | 2 | How many pages link to it? The counts come from the refresh export | 5.5 % |
 
-For the last column, I removed one group at a time, trained again and measured RankCov (cross-validation on Dec 1).
-
-**Example: "rio de janeiro" again.** Google has 9 golden pages for it, and 6 of them are on our list.
-
-| Order by | Golden pages in our top 10 | What changed |
-|---|---|---|
-| Text match only | 0 | Obscure pages win |
-| Formula | 1 | Wikipedia comes first. A weather alert site and a sports news page are third and fourth |
-| Learned model | **4** | Those two pages are gone. A travel guide of the city is fourth, and Britannica is sixth |
-
-I chose this keyword because it shows the effect well. The table under *Result* has all keywords.
+*Gain* means the same as in §2.2. I read it from the six models that ranked Dec 15.
 
 **Why this way**
 
 - **The formula had reached its limit.** On Dec 8 it put only 42 % of the listed golden pages in the top 10. About 90 variants of it gained 0.6 pt at most.
-- **A model can learn what a formula cannot:** which websites Google shows for which keywords. This is the host history, and it helps the most.
+- **A model can learn what a formula cannot:** which websites Google shows for which keywords. This is the host history, the second largest group in the table.
 - **Three rules protect an official number:**
   1. The service checks the hash of every model file.
   2. It refuses a model if the mean of any feature moved more than 0.75 training standard deviations. On Dec 15 the largest move was 0.23.
   3. If a model fails, the whole batch goes to the next model, and at last to the formula. One batch never mixes two scorers.
-
-**Result**
-
-On Dec 15 the job saved two top-10 lists for each keyword before it wrote anything. One came from the formula, and one from the learned model. Both used the same index and the same keywords.
-
-| Dec 15 | Formula | Learned model (official) | Gain [95 % interval] | Keywords better / worse / same |
-|---|---|---|---|---|
-| Head | 1,114 (15.58 %) | **1,420 (19.85 %)** | **+4.28 [+3.69, +4.88]** | 286 / 48 / 664 |
-| Random | 1,162 (14.94 %) | **1,431 (18.40 %)** | **+3.46 [+2.94, +3.99]** | 267 / 46 / 686 |
-
-![Gain of the learned model](2026-final-assets/fig3-ltr-gain.png)
-
-- My backtests had given +3.0 to +4.6 pt. They are weaker evidence, because I had seen Dec 1 and Dec 8 when I chose the features. **Dec 15 is the first clean test**, and the gain held.
-- I wrote the pass rules before the tuning runs. I also trained a model on shuffled labels. It fell to about 1.4 % RankCov, so the test pipeline does not leak the answers.
 
 ### 2.7 One golden batch, step by step
 
@@ -381,7 +357,7 @@ This section is for the student who takes over.
 `<G>` is the golden day. [This search](https://github.com/NTU-CSIE5376/WebSearchEngine/pulls?q=is%3Apr+is%3Amerged+author%3ARexLeee) lists all 37 PRs.
 
 - **Documents:** [`README.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/README.md) (setup and tests), [`DESIGN.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/docs/DESIGN.md) §11 (runbook) and [`TEXT_INDEX.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/docs/TEXT_INDEX.md) (index and rank).
-- **Experiments:** [`2026-12-10-ltr`](../experiments/2026-12-10-ltr) has the training code of the Dec 15 model, the rules that I wrote before the backtests, and the full results (rules and results in Chinese). [`2026-12-18-final-numbers`](../experiments/2026-12-18-final-numbers) has the two scripts behind §2.6 and §4.2.
+- **Experiments:** [`2026-12-10-ltr`](../experiments/2026-12-10-ltr) has the training code of the Dec 15 model, the rules that I wrote before the backtests, and the full results (rules and results in Chinese). [`2026-12-18-final-numbers`](../experiments/2026-12-18-final-numbers) has the two scripts behind the Dec 15 gain in §1.2 and the search times in §4.2.
 - **Schedule:** the table in §2.7.
 
 **To add a golden day,** add it to `DATES` in `Metric/deploy/course/run_golden.py`. Its day of the month must also be in `guard.month_days` and `schedule.swap_freeze_days` of `isel.toml`. With #73, a test checks this.
