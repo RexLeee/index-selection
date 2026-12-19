@@ -264,7 +264,7 @@ flowchart LR
 
 **Every step starts by itself, from two days before the golden day. No step needs a person.**
 
-This is the schedule with my four open PRs. **On Dec 19, nobody has reviewed, merged or deployed them.** The blue steps run today ([#44](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/44), [#48](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/48)).
+This is the schedule with my four open PRs. **On Dec 19, nobody has reviewed, merged or deployed them.** Their numbers come from replays and tests, and no golden day has used this code. The blue steps run today ([#44](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/44), [#48](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/48)).
 
 ![Schedule of one golden batch](2026-final-assets/fig4-schedule.png)
 
@@ -291,39 +291,29 @@ This is the schedule with my four open PRs. **On Dec 19, nobody has reviewed, me
 
 **What the four PRs change**
 
-| | Dec 15, as it ran | With the PRs |
-|---|---|---|
-| The Metric has measured | 07:51 | About 07:50 |
-| RankCov is written | 16:24 | About 08:10 |
-| The dashboard shows it | 17:00 | About 08:15 |
-| Re-ranker | Trained by hand | Trained again before each golden day, behind a gate |
-| January golden days | None | Jan 1 and Jan 16 |
-
-On Dec 15 the ranking itself took about 14 minutes. The rest was waiting, because the rank job started at a fixed time, 16:00.
+**RankCov comes about 8 hours earlier.** On Dec 15, the Metric had measured at 07:51, but RankCov was written at 16:24, and the dashboard showed it at 17:00. The ranking itself took only about 14 minutes. The rest was waiting, because the rank job started at a fixed time, 16:00. With the PRs, RankCov is written at about 08:10, and the dashboard shows it at about 08:15.
 
 | PR | Problem | Change | Evidence |
 |---|---|---|---|
 | [#71](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/71) | Rank waits until 16:00 | Rank starts when the Metric has measured every set. 16:00 becomes the deadline | Replay of Dec 15 with saved search results: rank starts at 07:55, and the counts equal the official ones (1,420 / 1,431). A live run needs about 15 more minutes |
 | [#72](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/72) | The December schedule is in a temporary file. The normal settings let a new list go live after the index build | The schedule moves into the normal settings, and the learned model stays on. A check refuses a swap time that is too late | The same replay, on #71, #72 and #70 together |
 | [#73](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/73) | The Metric has no January dates. A retry of a failed phase picks other keywords | Adds Jan 1 and Jan 16, fixes the keyword order, and updates the dashboard at once | Simulated failure, target 40 keywords: a retry gave 48 before the fix and 40 after it |
-| [#70](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/70) (draft) | The Dec 15 model knows only Dec 1 and Dec 8, so it gets old | Trains a new model before each golden day, and uses it only if it passes a gate | Trained on Dec 1, tested on Dec 8 (old list, no inlinks): +3.37 pt [+2.85, +3.89] over the formula. With shuffled labels: −9.53 pt |
+| [#70](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/70) (draft) | The Dec 15 model was trained by hand. It knows only Dec 1 and Dec 8, so it gets old | Trains a new model before each golden day, and uses it only if it passes a gate | Trained on Dec 1, tested on Dec 8 (old list, no inlinks): +3.37 pt [+2.85, +3.89] over the formula. With shuffled labels: −9.53 pt |
 
 **The gate in #70** has four conditions. The new model must beat the formula on the newest batch. Its mean gain over the last two batches must not be negative. A model with shuffled labels must fail. The new model must also not be clearly worse than the last accepted one (limit: 0.5 pt).
 
-**Limit.** These numbers come from replays and tests. No golden day has used this code.
-
 **Why this way**
 
-- **Without a person.** A new list took 11 commands by hand, so the Nov 1 list was three weeks old.
+- **Without a person.** A new list took 11 commands by hand, so the Nov 1 list was three weeks old. The Dec 1 and Dec 15 lists needed none.
 - **A restart loses little.** Each output carries the stamp of its cycle. A step is done when its output has the right stamp, so a restart continues from the last finished step.
 - **One short swap.** The new list loads into its own table. One transaction then renames the tables, so a reader sees the old list or the new one, never a mix.
 - **A hard deadline at 15:00.** After it, the rank service prepares the index. It must use the same list that the Metric reads.
 
 **Result**
 
-- The Dec 1 and Dec 15 lists went live without manual steps. RankCov was written for all three days.
+- RankCov was written for all three golden days of December.
 - **Dec 8 failed.** The selection step started more threads than its container allows, and [#67](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/67) fixed it. The batch was first measured on the old list (24.08 % indexed, 10.94 % ranked), and later again on the list that should have been live (31.33 % / 13.29 %). The figure in §1.1 shows the second measurement.
-- The list holds more of the crawled golden URLs: 61 % on Nov 1, 79 % on Dec 1, and 85 % / 83 % on Dec 15 (head / random).
+- **The list holds more of the crawled golden URLs.** §1.2 shows Nov 1 and Dec 15. Dec 1 was in between, with 79 %.
 - **A fresh list matters.** It would have given Nov 1 +3.46 pt (head) and +1.88 pt (random) indexCov. The change from 128M to 64M pages cost about 1 pt more. Together they explain most of the head drop on Nov 1 (4.5 of 5.1 pt), but only half of the random drop (3.0 of 6.1 pt).
 
 ## 3. Project Archive
