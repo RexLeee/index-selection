@@ -6,7 +6,7 @@ Sources: metricdb `metric_{head,random}set_total` (read 2026-12-19), Host2
 `work/rank/2026-12-15.json`, and `BACKTEST-1212.md` for the backtests. The architecture
 follows WebSearchEngine 04c6bb8 (solid lines) and PRs #70-#73 as of 2026-12-19 (dashed).
 The schedule uses the start times in the PRs' settings and the durations of Dec 15: Host2
-`work/refresh/outcomes`, the build record and `work/rank/2026-12-15.json`.
+`work/refresh/outcomes`, the build record, `work/rank/2026-12-15.json`, and the Metric log.
 """
 from pathlib import Path
 
@@ -283,94 +283,122 @@ def architecture():
 
 
 def schedule():
-    """The timetable of section 2.7: one golden batch, hours in UTC."""
-    fig, (before, golden) = plt.subplots(1, 2, figsize=(13, 5.6), sharey=True,
-                                         width_ratios=(1.25, 1))
-    fig.subplots_adjust(left=0.125, right=0.995, wspace=0.03, top=0.97, bottom=0.07)
-    title(fig, "One golden batch: no manual step from the crawl to RankCov",
-          "UTC, with the durations of Dec 15. G is the golden day. Blue runs today, orange is new "
-          "or moved in the open PRs, gray is the Metric.")
-    rows = ["New list", "Recrawl", "Train re-ranker", "Text index", "Metric", "Rank",
-            "Dashboard"]
-    modules = {"New list": (1, 6), "Recrawl": (2,), "Train re-ranker": (5,),
-               "Text index": (3,), "Rank": (4, 5)}
-    at = {name: len(rows) - 1 - n for n, name in enumerate(rows)}
+    """Section 2.7: every step of one golden batch, and when its numbers come out (UTC)."""
     soft, orange_ink = "#9cc5f3", "#b84a0c"
-
-    def bar(ax, row, start, end, color, text="", ink="white"):
-        ax.barh(at[row], end - start, left=start, height=0.5, color=color, zorder=3,
-                edgecolor="white", lw=1)
-        ax.text((start + end) / 2, at[row], text, ha="center", va="center", fontsize=9.5,
-                color=ink, zorder=5)
-
-    def label(ax, row, x, text, *, color=INK, ha="left", dy=0.0):
-        ax.text(x, at[row] + dy, text, ha=ha, va="center", fontsize=9.5, color=color, zorder=5,
-                linespacing=1.2)
-
-    bar(before, "New list", 2.25, 10.6, BLUE, "copy crawlerdb")
-    bar(before, "New list", 10.6, 11.2, INK)
-    label(before, "New list", 10.9, "train", ha="center", dy=0.39)
-    bar(before, "New list", 11.2, 29.9, BLUE, "score 2.98B pages")
-    bar(before, "New list", 29.9, 30.2, INK)
-    label(before, "New list", 30.1, "swap 06:12", ha="center", dy=0.39)
-    bar(before, "New list", 30.2, 35.2, soft, "fill queue", INK)
-    bar(before, "Recrawl", 0, 35.2, soft, "runs all the time: pages of the old list", INK)
-    bar(before, "Recrawl", 35.2, 48, BLUE, "pages of the new list")
-    bar(golden, "Recrawl", 0, 17.5, BLUE, "pages of the new list")
-    bar(before, "Train re-ranker", 27, 27.6, ORANGE)
-    label(before, "Train re-ranker", 26.5, "03:00, train and test (#70)", color=orange_ink,
-          ha="right")
-    bar(before, "Text index", 39, 41.5, soft, "titles", INK)
-    bar(before, "Text index", 41.5, 44.5, BLUE, "build")
-    for ax, start, end in ((before, 44.5, 48), (golden, 0, 17.5)):
-        ax.plot([start, end], [at["Text index"]] * 2, color=BLUE, lw=1.6, zorder=2)
-    label(golden, "Text index", 8.75, "one fixed index for the whole day", ha="center", dy=0.2)
-
-    bar(golden, "Metric", 0.08, 1.52, GRAY)
-    label(golden, "Metric", 0.08, "random keywords", dy=0.39)
-    bar(golden, "Metric", 7, 7.85, GRAY)
-    label(golden, "Metric", 7, "head keywords", dy=0.39)
-    label(golden, "Metric", 8.05, "07:51 measured")
-    bar(golden, "Rank", 7.92, 8.17, ORANGE)
-    label(golden, "Rank", 8.4, "07:55 to 08:10 (#71)", color=orange_ink)
-    golden.barh(at["Rank"], 0.4, left=16, height=0.5, fc="white", ec=GRAY, ls="--", lw=1.2,
-                zorder=3)
-    label(golden, "Rank", 15.8, "Dec 15: 16:24", color=MUTED, ha="right")
-    for x in (7.95, 8.25):
-        golden.plot([x], [at["Dashboard"]], marker="D", ms=7, color=ORANGE, mec="white",
-                    zorder=4)
-    label(golden, "Dashboard", 8.65, "copied twice (#73)",
-          color=orange_ink)
-    golden.plot([17], [at["Dashboard"]], marker="D", ms=7, color="white", mec=GRAY, zorder=4)
-    label(golden, "Dashboard", 15.8, "Dec 15: 17:00", color=MUTED, ha="right")
-
-    top = len(rows) - 0.35
-    for ax, x, text, color in ((before, 39, "15:00 last swap (#72 keeps it)", INK),
-                               (golden, 15.6, "16:00 deadline", INK)):
-        ax.plot([round(x)] * 2, [-0.5, top - 0.05], color=color, lw=1.2, ls=(0, (4, 2.5)),
-                zorder=1)
-        ax.text(x, top + 0.05, text, ha="center", va="center", fontsize=9.5, color=color)
-    before.axvline(24, color="#bbbbbb", lw=1, zorder=1)
-    for ax, x, text in ((before, 12, "G−2  (Dec 30 for the Jan 1 batch)"),
-                        (before, 36, "G−1  (Dec 31)"), (golden, 8.75, "G  (Jan 1)")):
-        ax.text(x, top + 0.5, text, ha="center", va="center", fontsize=11, fontweight="bold")
+    day1, day2 = 0, 24                   # G-2 and G-1 on the first time axis, in hours
+    # (who, modules, step, what it does, when, bars); a bar is (axis, start, end, color).
+    steps = [
+        ("Refresh", (1,), "Copy crawlerdb", "Every crawled page: 2.98B rows", "02:15 (8 h)",
+         [(0, day1 + 2.25, day1 + 10.57, BLUE)]),
+        ("Refresh", (1,), "Train the selection model", "It learns from past golden batches",
+         "10:35 (35 min)", [(0, day1 + 10.57, day1 + 11.17, BLUE)]),
+        ("Refresh", (1,), "Score every page", "The best 64M become the new list", "11:10 (19 h)",
+         [(0, day1 + 11.17, day2 + 6.03, BLUE)]),
+        ("Refresh", (6,), "The new list goes live", "Then its new pages go to the recrawl queue",
+         "06:10 (5 h)", [(0, day2 + 6.03, day2 + 11.21, BLUE)]),
+        ("Recrawl", (2,), "Fetch the text of the listed pages",
+         "Pages that are already fetched are skipped", "all the time",
+         [(0, 0, day2 + 6.2, soft), (0, day2 + 6.2, 48, BLUE), (1, 0, 17.5, BLUE)]),
+        ("Rank", (5,), "Train a new re-ranker (#70)", "Used only if it passes the gate", "03:00",
+         [(0, day2 + 3, day2 + 3.6, ORANGE)]),
+        ("Rank", (3,), "Get titles from crawlerdb", "For the listed pages without text",
+         "15:00 (2.5 h)", [(0, day2 + 15, day2 + 17.42, BLUE)]),
+        ("Rank", (3,), "Build the text index", "It stays the same for the whole golden day",
+         "17:30 (3 h)", [(0, day2 + 17.5, day2 + 20.5, BLUE)]),
+        ("Metric", (), "Ask Google for the golden URLs",
+         "1,000 random keywords, then 1,000 head", "01:00, 07:00",
+         [(1, 1, 1.52, GRAY), (1, 7, 7.5, GRAY)]),
+        ("Metric", (), "Measure crawled and indexed (#73)",
+         "Random and head together, in 1 minute", "about 07:30", [(1, 7.5, 7.6, ORANGE)]),
+        ("Rank", (4, 5), "Rank all keywords (#71)", "First the formula, then the learned model",
+         "about 07:35", [(1, 7.58, 7.83, ORANGE)]),
+        ("Rank", (4,), "Check, then write RankCov", "If a check fails, nothing is written",
+         "about 07:50", [(1, 7.83, 7.93, ORANGE)]),
+    ]
+    top = len(steps)
+    fig = plt.figure(figsize=(13, 7.9))
+    title(fig, "One golden batch: from the crawl to RankCov without a manual step",
+          "The plan for Jan 1 with my four open PRs. Times are UTC, and the durations come from "
+          "Dec 15. The numbers 1 to 6 are the modules of §1.2.")
+    text = fig.add_axes((0, 0.035, 0.425, 0.925))
+    before = fig.add_axes((0.43, 0.035, 0.26, 0.925))
+    golden = fig.add_axes((0.695, 0.035, 0.305, 0.925))
+    for ax in (text, before, golden):
+        ax.set_ylim(-0.75, top + 1.0)
+        ax.set_yticks([])
+    text.set_xlim(0, 1)
+    text.axis("off")
     before.set_xlim(0, 48)
-    before.set_xticks(range(0, 48, 6), [f"{h % 24:02d}:00" for h in range(0, 48, 6)],
-                      fontsize=9.5)
     golden.set_xlim(0, 17.5)
+    golden.set_facecolor("#fafafa")
+    before.set_xticks(range(0, 48, 12), [f"{h % 24:02d}:00" for h in range(0, 48, 12)],
+                      fontsize=9.5)
     golden.set_xticks(range(0, 17, 4), [f"{h:02d}:00" for h in range(0, 17, 4)], fontsize=9.5)
     for ax in (before, golden):
-        ax.set_ylim(-0.5, top + 0.75)
-        ax.set_yticks([])
-        ax.set_facecolor("#fafafa" if ax is golden else "white")
         ax.grid(axis="x")
-    left = before.get_yaxis_transform()
-    for name, y in at.items():
-        before.text(-0.245, y, name, transform=left, ha="left", va="center", fontsize=11)
-        for k, n in enumerate(modules.get(name, ())):
-            before.text(-0.03 - 0.032 * (len(modules[name]) - 1 - k), y, str(n), transform=left,
-                        ha="center", va="center", fontsize=9, color="white", fontweight="bold",
-                        bbox={"boxstyle": "circle,pad=0.22", "fc": BLUE, "ec": "none"})
+    before.axvline(24, color="#bbbbbb", lw=1, zorder=1)
+
+    for x, name in ((0, "Who"), (0.20, "What happens"), (0.805, "When")):
+        text.text(x, top + 0.12, name, fontsize=10, color=MUTED, va="center")
+    previous = None
+    for n, (who, modules, step, detail, when, bars) in enumerate(steps):
+        y = top - 1 - n
+        if who != previous:
+            text.text(0, y, who, fontsize=11, fontweight="bold", va="center")
+            for ax in (text, before, golden):
+                ax.axhline(y + 0.5, color="#cfcfcf", lw=0.9, zorder=1)
+            previous = who
+        for place, module in enumerate(reversed(modules)):
+            text.text(0.172 - 0.04 * place, y, str(module), ha="center", va="center",
+                      fontsize=8.5, color="white", fontweight="bold",
+                      bbox={"boxstyle": "circle,pad=0.22", "fc": BLUE, "ec": "none"})
+        new = bars[-1][3] == ORANGE
+        text.text(0.20, y + 0.17, step, fontsize=11, fontweight="bold", va="center",
+                  color=orange_ink if new else INK)
+        text.text(0.20, y - 0.2, detail, fontsize=10, va="center", color=MUTED)
+        text.text(0.805, y, when, fontsize=10.5, va="center", color=orange_ink if new else INK)
+        for axis, start, end, color in bars:
+            (before, golden)[axis].barh(y, end - start, left=start, height=0.52, color=color,
+                                        zorder=3)
+
+    def note(ax, x, y, words, *, color=INK, ha="left", size=9.8, weight="normal"):
+        ax.text(x, y, words, ha=ha, va="center", fontsize=size, color=color, zorder=6,
+                fontweight=weight)
+
+    recrawl, index = top - 1 - 4, top - 1 - 7
+    note(before, 15, recrawl, "old list", ha="center")
+    note(before, 39, recrawl, "new list", ha="center", color="white")
+    note(golden, 8.75, recrawl, "new list", ha="center", color="white")
+    for ax, start, end in ((before, day2 + 20.5, 48), (golden, 0, 17.5)):
+        ax.plot([start, end], [index] * 2, color=BLUE, lw=1.8, zorder=2)
+
+    measured, written = top - 1 - 9, top - 1 - 11
+    for x, y, name, then, old in ((7.6, measured, "indexCov", "about 07:30", 8.0),
+                                  (7.95, written, "RankCov", "about 07:55", 17.0)):
+        golden.plot([x + 0.3], [y], marker="*", ms=16, color=INK, mec="white", zorder=5)
+        note(golden, x + 0.8, y + 0.17, f"{name}: {then}", size=10.5, weight="bold")
+        note(golden, x + 0.8, y - 0.2, f"Dec 15: {old:02.0f}:00", color=MUTED, size=10)
+    golden.plot([17], [written], marker="*", ms=14, color="white", mec=GRAY, zorder=5)
+
+    late = "16:00, deadline: a Discord message\nif a set is still not measured"
+    for ax, x, words, ha in ((before, 39, "15:00, last moment\nfor a new list", "center"),
+                             (golden, 16, late, "right")):
+        ax.plot([x, x], [-0.75, top - 0.5], color=INK, lw=1.2, ls=(0, (4, 2.5)), zorder=2)
+        ax.text(x + (0.9 if ha == "right" else 0), top + 0.02, words, ha=ha, va="center",
+                fontsize=9.5, linespacing=1.15,
+                bbox={"fc": ax.get_facecolor(), "ec": "none", "pad": 1.5})
+    for ax, x, words in ((before, 12, "G−2 (Dec 30)"), (before, 36, "G−1 (Dec 31)"),
+                         (golden, 8.75, "G, the golden day (Jan 1)")):
+        ax.text(x, top + 0.72, words, ha="center", va="center", fontsize=11, fontweight="bold",
+                bbox={"fc": ax.get_facecolor(), "ec": "none", "pad": 1.5})
+
+    for x, sign, color, words in (
+            (0, "■", BLUE, "runs today"), (0.085, "■", GRAY, "runs today, by the Metric"),
+            (0.25, "■", ORANGE, "new or earlier with the PRs"),
+            (0.43, "★", INK, "the number is on the dashboard"),
+            (0.64, "☆", GRAY, "the same on Dec 15")):
+        fig.text(x, 0.987, sign, color=color, fontsize=13, va="center")
+        fig.text(x + 0.015, 0.987, words, fontsize=10, va="center", color=INK)
     save(fig, "fig4-schedule.png")
 
 

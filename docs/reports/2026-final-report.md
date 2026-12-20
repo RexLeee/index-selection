@@ -294,21 +294,7 @@ flowchart LR
 
 This is the schedule with my four open PRs. **On Dec 19, nobody has reviewed, merged or deployed them.** Their numbers come from replays and tests, and no golden day has used this code. The blue steps run today ([#44](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/44), [#48](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/48)).
 
-![Schedule of one golden batch](2026-final-assets/fig4-schedule.png)
-
-| When (UTC) | What happens | Who |
-|---|---|---|
-| **G−2** (Dec 30), 02:15 | Copy every crawled row from crawlerdb (8 h). Train the selection model (35 min). Score all pages (19 h) | Refresh |
-| **G−1** (Dec 31), 03:00 | Train a new re-ranker on the past batches. Use it only if it passes the gate | Rank, #70 |
-| About 06:10 | The new list goes live. Then the recrawl queue gets its new pages (5 h) | Refresh |
-| 15:00 | Last moment for a new list (#72). Then get titles from crawlerdb for pages without text | Refresh, then rank |
-| 17:30 to about 20:30 | Build the new text index | Rank |
-| **G** (Jan 1), 00:05 to about 07:50 | Get the golden URLs from Google: the random keywords from 01:00, the head keywords from 07:00. Then measure crawled and indexed | Metric, #73 |
-| About 07:55 | Rank all keywords: first with the formula, then with the learned model | Rank, #71 |
-| About 08:10 | Check, and write RankCov. The dashboard shows it a few minutes later | Rank, #71 and #73 |
-| 16:00 | Deadline. If a set is still not measured, a Discord message tells us | Rank, #71 |
-
-"About" means that I took the duration from the Dec 15 run.
+![Schedule of one golden batch: indexCov comes at about 07:30 UTC, RankCov at about 07:55 UTC](2026-final-assets/fig4-schedule.png)
 
 **How RankCov is written safely**
 
@@ -319,11 +305,11 @@ This is the schedule with my four open PRs. **On Dec 19, nobody has reviewed, me
 
 **What the four PRs change**
 
-**RankCov comes about 8 hours earlier.** On Dec 15, the Metric had measured at 07:51, but RankCov was written at 16:24, and the dashboard showed it at 17:00. The ranking itself took only about 14 minutes. The rest was waiting, because the rank job started at a fixed time, 16:00. With the PRs, RankCov is written at about 08:10, and the dashboard shows it at about 08:15.
+**RankCov comes about 9 hours earlier.** On Dec 15, the Metric had measured at 07:51, but RankCov was written at 16:24, and the dashboard showed it at 17:00. The ranking itself took only about 14 minutes. The rest was waiting, because the rank job started at a fixed time, 16:00. With the PRs, the Metric measures right after its last search, at about 07:30. The rank job starts within 5 minutes. RankCov is written at about 07:50, and the dashboard shows it at about 07:55.
 
 | PR | Problem | Change | Evidence |
 |---|---|---|---|
-| [#71](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/71) | Rank waits until 16:00 | Rank starts when the Metric has measured every set. 16:00 becomes the deadline | Replay of Dec 15 with saved search results: rank starts at 07:55, and the counts equal the official ones (1,420 / 1,431). A live run needs about 15 more minutes |
+| [#71](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/71) | Rank waits until 16:00 | Rank starts when the Metric has measured every set. 16:00 becomes the deadline | Replay of Dec 15 with saved search results. The Metric was done at 07:51 on that day, so rank starts at 07:55, and the counts equal the official ones (1,420 / 1,431). A live run needs about 15 more minutes |
 | [#72](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/72) | The December schedule is in a temporary file. The normal settings let a new list go live after the index build | The schedule moves into the normal settings, and the learned model stays on. A check refuses a swap time that is too late | The same replay, on #71, #72 and #70 together |
 | [#73](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/73) | The Metric has no January dates. A retry of a failed phase picks other keywords | Adds Jan 1 and Jan 16, fixes the keyword order, and updates the dashboard at once | Simulated failure, target 40 keywords: a retry gave 48 before the fix and 40 after it |
 | [#70](https://github.com/NTU-CSIE5376/WebSearchEngine/pull/70) (draft) | The Dec 15 model was trained by hand. It knows only Dec 1 and Dec 8, so it gets old | Trains a new model before each golden day, and uses it only if it passes a gate | Trained on Dec 1, tested on Dec 8 (old list, no inlinks): +3.37 pt [+2.85, +3.89] over the formula. With shuffled labels: −9.53 pt |
@@ -376,7 +362,7 @@ This section is for the student who takes over.
 
 - **Documents:** [`README.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/README.md) (setup and tests), [`DESIGN.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/docs/DESIGN.md) §11 (runbook) and [`TEXT_INDEX.md`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/main/IndexSelectionV2/docs/TEXT_INDEX.md) (index and rank).
 - **Experiments:** [`2026-12-10-ltr`](../experiments/2026-12-10-ltr) has the training code of the Dec 15 model, the rules that I wrote before the backtests, and the full results (rules and results in Chinese). [`2026-12-18-final-numbers`](../experiments/2026-12-18-final-numbers) has the two scripts behind the Dec 15 gain in §1.2 and the search times in §4.2.
-- **Schedule:** the table in §2.7.
+- **Schedule:** the figure in §2.7.
 
 **To add a golden day,** add it to `DATES` in `Metric/deploy/course/run_golden.py`. Its day of the month must also be in `guard.month_days` and `schedule.swap_freeze_days` of `isel.toml`. With #73, a test checks this.
 
