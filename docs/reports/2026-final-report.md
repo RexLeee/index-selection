@@ -18,7 +18,7 @@ I built six modules. The numbers are the same as in the system figure in §2.1.
 
 - **Job:** choose the 64M pages that go into our index.
 - **How:** a LightGBM model scores every crawled page (2.98B rows) with 45 features. The features use only facts from before the golden day.
-- **Added:** the list (128M at that time) held 95 % (head) and 91 % (random) of the crawled golden URLs of Oct 16. I froze the model before that batch existed.
+- **Added:** the list holds less than 3 % of the crawled pages. But on the three golden days of December it held 79–85 % of the golden URLs that were crawled.
 
 **2. Recrawl** (§2.3)
 
@@ -66,8 +66,6 @@ I built six modules. The numbers are the same as in the system figure in §2.1.
 - **The Metric is the judge.** It also reads crawlerdb, to see if a golden URL was crawled. I do not change its rates. My rank service writes only the rank fields.
 - **My services do not call each other.** They pass data through the databases and through files on Host2. So one service can stop, and the others continue.
 
-The code is the `isel` package in [`IndexSelectionV2`](https://github.com/NTU-CSIE5376/WebSearchEngine/tree/04c6bb84c659a7b36a5ef20a89bb40512aa53e83/IndexSelectionV2): 29 modules, 31 commands, about 12,500 lines of source and 11,000 lines of tests.
-
 ### 2.2 Index selection
 
 **It chooses the 64M crawled pages that are most likely to be golden URLs.**
@@ -81,31 +79,62 @@ flowchart LR
 
 1. **It answers one question:** will this page be a golden URL in the next batch?
 2. **LightGBM is a large set of small decision trees.** Each tree corrects the errors of the trees before it. The live model has 3,000 trees with up to 63 leaves each.
-3. **It learns from the past.** The training data has 16.1M rows from 14 past batches. 29,918 rows are golden pages. The others are a random sample, about 1 in 1,000 crawled pages.
+3. **It learns from the past.** The training data comes from 14 past batches. One row is one page before one golden day.
 4. **It is trained again for each new list.** Then it scores every crawled page. The scoring takes about 19 hours.
+
+**What the model learns from**
+
+| | Golden pages (the answer is "yes") | Other pages (the answer is "no") |
+|---|---|---|
+| Which pages | The golden URLs of that batch, head and random, that were crawled at least 30 hours before it | Pages that were crawled by the same time, but are not golden in that batch |
+| How many we use | Almost all of them | A random sample, about 1 in 1,000 |
+| Rows | 29,918 | 16.08M |
+| Weight | In each batch, head and random have the same total weight | Each row has the same weight |
 
 **What the model reads about a page**
 
-| Feature group | Features | Examples | Gain |
+| Feature group | Count | Features | Gain |
 |---|---|---|---|
-| Host and domain | 10 | How often was this website a golden result before? How big is it? | 39.7 % |
-| The page's own history | 4 | Was this page a golden URL before? How long ago? | 27.0 % |
-| Links | 5 | How many pages link to it? How many of them are on other websites? | 26.4 % |
-| Fetch facts | 12 | Does it have a title? Does it redirect? How old is the fetch? | 3.9 % |
-| URL shape | 14 | How long and how deep is the URL? Which file type is it? | 2.9 % |
+| Host and domain | 10 | `lift_tld`, `lift_dkey`, `lift_host`, `lift_hp`: how often pages were golden before, compared with the average page. There are four levels: the ending (`.com`), the domain, the host, and the host with the first folder<br>`dem_dkey`, `dem_host`: how many past golden URLs the domain and the host had<br>`log_size_dkey`, `log_size_host`: how many crawled pages they have<br>`dkey_ext_share`: the share of the domain's pages that have a link from another website<br>`history_batches`: how many past batches these numbers use | 39.7&nbsp;% |
+| The page's own history | 4 | `hist_decayed`: in how many past batches the page was golden. An older batch counts less (half after 90 days)<br>`hist_head`, `hist_random`: was it golden for a head keyword, or for a random keyword?<br>`hist_days_since`: days since the last batch in which it was golden | 27.0&nbsp;% |
+| Links | 5 | `log_inlinks`: how many links to the page the crawler saw<br>`log_ext`, `has_ext`: how many of them are on other websites, and is there at least one?<br>`rel_inlinks`, `rel_ext`: the two counts compared with the average page of the same domain | 26.4&nbsp;% |
+| Fetch facts | 12 | `title_null`, `title_len`: is the title missing, and how long is it?<br>`has_anchor`: does crawlerdb have the text of a link to the page?<br>`discovery_source_type`: how the crawler found the page (a link, a sitemap, or a seed)<br>`robots_bits`: does `robots.txt` allow the page?<br>`is_redirect`, `redirect_hop_count`: does it redirect, and how many times?<br>`has_json_ld`: does it have structured data (JSON-LD)?<br>`hreflang_count`: how many language versions it names<br>`has_last_modified`, `has_cache_control`: does the HTTP response have these headers?<br>`fetch_age_days`: how old the last fetch is | 3.9&nbsp;% |
+| URL shape | 14 | `url_len`, `path_depth`: how long the URL is, and how many folders it has<br>`is_root`: is it the home page?<br>`has_query`, `n_params`: does it have a `?`, and how many parameters?<br>`path_long_number`, `path_date`: does the path have a number of 5 or more digits, or a date?<br>`path_marker`: which of 13 known words the path has, such as `/wiki/`, `/news` or `/video`<br>`ext_class`: the file type (none, HTML, PHP, ASP or JSP, PDF, other)<br>`is_https`: does it use HTTPS?<br>`sub_www`, `sub_mobile`, `sub_amp`: is it the `www`, mobile or AMP version?<br>`host_labels`: how many parts the host name has | 2.9&nbsp;% |
 
 *Gain* is the share of the model's learning that comes from a group. I read it from the model behind the live list. The first three groups give 93 % of it. So the model mostly trusts pages that Google showed before, and pages that many others link to.
 
+**How I prevent leaks**
+
+A leak is a feature that already holds the answer. The model then looks good in a test, but it fails on a new batch.
+
+1. **Three types of columns are forbidden.** If a feature list names one of them, the program stops ([`features.py:96`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/04c6bb84c659a7b36a5ef20a89bb40512aa53e83/IndexSelectionV2/src/isel/features.py#L96)).
+
+| Type | Columns | Why it leaks |
+|---|---|---|
+| Golden marks | `source`, `url_score`, `url_score_updated_at`, `domain_score`, `discovered_from`, `parent_page_score`, `should_crawl` | The crawler's golden jobs set them, directly or through the parent page. For example, an old golden URL gets `source = 1` and a `url_score` of 3.0 |
+| Times | `first_seen`, `last_scheduled`, `last_content_update` | They hold the state on the day of the export, not on the golden day. For example, `first_seen` can be the day when the crawler added a golden URL |
+| Counters | `num_scheduled_90d`, `num_fetch_ok_90d`, `num_fetch_fail_90d`, `num_content_update_90d`, `num_consecutive_fail` | They count up to the day of the export, so they include fetches after the golden day |
+
+2. **Each past batch has an as-of time: 30 hours before the batch was created.** The training data shows only what we knew at that time: the pages that were crawled by then, and the golden URLs of earlier batches. There is one limit: crawlerdb keeps only the newest link counts, so an old batch also sees later links.
+3. **Golden pages and other pages are measured in the same way.** The numbers about a website come from a separate sample that is never used for training. Every other page adds itself to the count. So a feature cannot show from which group a page comes, and a test checks this.
+4. **Each new list is checked before it goes live.** The sample predicts how many pages pass the score limit. If the real count is more than 6 standard deviations away, the job stops. For the Dec 15 list it was 0.5 away.
+
 **Why this way**
 
-- **Only facts from before the golden day.** Many columns leak the answer. The crawler fetches golden URLs after the golden day, so "fetched many times" can mean "this was an answer". The code forbids a fixed set of columns ([`features.py:96`](https://github.com/NTU-CSIE5376/WebSearchEngine/blob/04c6bb84c659a7b36a5ef20a89bb40512aa53e83/IndexSelectionV2/src/isel/features.py#L96)).
 - **Only crawled pages.** Last semester's list (V1) held 32M URLs, and 68 % of them had never been crawled.
 - **Every page gets a score, not a sample.** Only then is the cut at 64M exact.
 
 **Result**
 
-- I froze the model before the Oct 16 batch existed. Its list, 128M at that time, held **95 % (head) and 91 % (random)** of the golden URLs that were crawled.
-- **A leak became a check.** The first full scoring kept 38.14M more rows than a sample predicted. I looked for the reason and found a leak in my sampling. After the fix, the count was 1.4 standard deviations from the prediction. The job now makes this comparison before each publish and stops above 6.
+**The list keeps about 4 of 5 crawled golden URLs, with less than 3 % of the crawled pages.** Since December, a new list is made for each golden day. This is the share of the crawled golden URLs that were on the list:
+
+| Golden day | Head | Random |
+|---|---|---|
+| Dec 1 | 78.7 % (1,993 of 2,531) | 79.0 % (2,116 of 2,677) |
+| Dec 8 | 82.1 % (2,131 of 2,597) | No random set |
+| Dec 15 | 85.4 % (2,549 of 2,986) | 83.0 % (2,531 of 3,050) |
+
+Each model was trained before its golden day, so it had never seen these answers. Dec 8 is the second measurement (§2.7).
 
 ### 2.3 Recrawl
 
