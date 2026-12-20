@@ -269,13 +269,13 @@ flowchart LR
 
 **What the model reads about a keyword and a page**
 
-| Feature group | Features | Examples | Gain |
+| Feature group | Count | Features | Gain |
 |---|---|---|---|
-| Text match | 10 | BM25 in the title, body and URL. How close is the formula's score to the best page of this keyword? | 59.0 % |
-| Host history | 6 | Did Google show this host for similar past keywords? | 18.0 % |
-| The page itself | 9 | URL shape, language, place on the list | 9.0 % |
-| Keyword words | 7 | How many words of the keyword are in the title and in the URL? | 8.6 % |
-| Inlinks | 2 | How many pages link to it? The counts come from the refresh export | 5.5 % |
+| Text match | 10 | **Title, body and URL scores** (`bt`, `bb`, `bu`): the BM25 score of each one<br>**Best field score** (`tx`): the highest field score, as in §2.5<br>**Formula score** (`fb`): the best field score multiplied by the list factor, as in §2.5, but with 0.3 in place of 0.193<br>**Compared with the best page** (`n_bt`, `n_bb`, `n_bu`, `n_tx`, `n_fb`): each of the five scores above, divided by the highest one for this keyword. 1 means that this page is the best | 59.0&nbsp;% |
+| Host history | 6 | **The host in the past** (`h_all`): for how many past keywords did Google show this host?<br>**The folder in the past** (`h_hp`): the same for the host with its first folder, such as `en.wikipedia.org/wiki`<br>**Same writing system** (`h_script`): how often did Google show the host for keywords in the same writing system, such as Latin or Japanese?<br>**Average position** (`h_pos`): the average place of the host in Google's results<br>**Similar keywords** (`h_knn`, `h_knn_hp`): how many of the 50 most similar past keywords showed the host, and the host with its first folder? A more similar keyword counts more | 18.0&nbsp;% |
+| The page itself | 9 | **Place on the list** (`lp`): from the selection model (§2.2), on a log scale<br>**URL shape** (`url_len`, `depth`, `is_root`, `has_q`, `digits`): how long is the URL, and how many folders does it have? Is it the home page? Does it have a `?`, or a number of 5 or more digits?<br>**Title and keyword** (`same_script`): are they in the same writing system?<br>**Language** (`lang_share`, `en`): how many of the top 20 pages are in the language of this page, and is it English? | 9.0&nbsp;% |
+| Keyword words | 7 | **Words found** (`cov_t`, `cov_u`): the share of the keyword's words that are in the title, and in the URL<br>**Whole keyword** (`ex_t`, `st_t`): does the title contain the whole keyword, and does it start with it?<br>**Length** (`len_t`, `ratio_t`, `ntok`): the length of the title, the length of the keyword divided by it, and the number of words in the keyword | 8.6&nbsp;% |
+| Inlinks | 2 | **All links** (`lnin`): how many links to the page the crawler saw<br>**Links from other websites** (`lnext`): how many of them are on other websites<br>The counts come from the refresh export | 5.5&nbsp;% |
 
 *Gain* means the same as in §2.2. I read it from the six models that ranked Dec 15.
 
