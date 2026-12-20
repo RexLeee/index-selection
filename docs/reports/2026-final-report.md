@@ -207,7 +207,6 @@ flowchart LR
 **Result**
 
 - **The build for Dec 15** took 2.9 hours for 64.0M pages. 30.5M of them had no text: new pages on the list, or pages that the recrawl could not read. 30.0M of those got a title or link text from crawlerdb.
-- **Pages without text:** the share of all Oct 16 golden pairs in our top 10 (Recall@10) rose from 8.0 % to 9.2 %. Two thirds of that gain (118 of 177 new pairs) came from pages that were fetched in the meantime, so any rebuild would have it.
 
 ### 2.5 Rank: the formula
 
